@@ -12,7 +12,7 @@
         in {
             homeManagerModules.default = { ... }: {
                 imports = [
-                    inputs.nvf.homeManagerModules.nvf
+                    inputs.nvf.homeModules.nvf
                     inputs.sops-nix.homeManagerModules.sops
                     inputs.zen-browser.homeModules.beta
                     inputs.lan-mouse.homeManagerModules.default

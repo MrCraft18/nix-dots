@@ -133,7 +133,11 @@ in {
 
                     statusline.lualine = {
                         enable = true;
-                        # theme = "onedark";
+                        # setupOpts.options.theme = "onedark";
+                        integrations.breadcrumbs = {
+                            nvim-navic.enable = true;
+                            navbuddy.enable = true;
+                        };
                     };
 
                     tabline.nvimBufferline.enable = true;
@@ -172,15 +176,6 @@ in {
                     binds = {
                         whichKey.enable = true;
                         cheatsheet.enable = true;
-                    };
-
-                    ui = {
-                        #This isnt doing anything
-                        breadcrumbs  = {
-                            enable = true;
-                            navbuddy.enable = true;
-                        };
-
                     };
 
                     presence.neocord.enable = true;
