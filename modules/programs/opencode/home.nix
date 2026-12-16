@@ -52,6 +52,10 @@ in {
             package = if buildScope == "nix-on-droid" then opencodePrebuilt else pkgs.opencode;
 
             settings = lib.mkForce {
+                websearch.provider = "random";
+                permissions = [
+                    { action = "websearch"; resource = "*"; effect = "allow"; }
+                ];
                 mcp.servers = {
                     playwright = {
                         type = "local";
