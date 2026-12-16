@@ -174,7 +174,7 @@
 
         llm-agents.url = "github:numtide/llm-agents.nix";
 
-        opencode.url = "github:anomalyco/opencode";
+        opencode.url = "github:anomalyco/opencode/v1.18.3";
 
         copyparty.url = "github:9001/copyparty";
 
