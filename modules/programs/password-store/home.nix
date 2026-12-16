@@ -15,6 +15,10 @@ in {
         services.gpg-agent = {
             enable = true;
             pinentry.package = pkgs.pinentry-curses;
+            # Keep unlocked keys cached for the boot (or until the agent restarts).
+            # GPG requires finite timeouts; one year comfortably exceeds normal uptime.
+            defaultCacheTtl = 31536000;
+            maxCacheTtl = 31536000;
         };
 
         programs.password-store = {
