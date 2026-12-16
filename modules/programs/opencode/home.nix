@@ -1,14 +1,14 @@
-{ configurationName, inputs, config, lib, pkgs, buildScope ? null, androidProot ? null, ... }:
+{ config, lib, pkgs, buildScope ? null, ... }:
 
 let
     cfg = config.moduleLoadout.programs.opencode;
     opencodePrebuilt = pkgs.stdenvNoCC.mkDerivation {
         pname = "opencode";
-        version = "1.18.31";
+        version = "2.2.6";
 
         src = pkgs.fetchurl {
-            url = "https://registry.npmjs.org/opencode-linux-arm64-musl/-/opencode-linux-arm64-musl-1.18.31.tgz";
-            hash = "sha256-YbZRF7SXb5c/6iFahh8SDWIt4sC+WlssORyAzkUUXBA=";
+            url = "https://registry.npmjs.org/@opencode/cli-linux-arm64-musl/-/cli-linux-arm64-musl-2.2.6.tgz";
+            hash = "sha256-yuM5oTcPIOLTL20jnoxOy5vFayWYybdLFvGSkHUN0xY=";
         };
 
         nativeBuildInputs = [
@@ -41,23 +41,18 @@ let
             mainProgram = "opencode";
         };
     };
-    opencodePackage =
-        if buildScope == "nix-on-droid" then
-            opencodePrebuilt
-        else
-            inputs.opencode.packages.${pkgs.stdenv.hostPlatform.system}.opencode;
 in {
-            options.moduleLoadout.programs.opencode = {
+    options.moduleLoadout.programs.opencode = {
         enable = lib.mkEnableOption "opencode program module";
     };
 
     config = lib.mkIf cfg.enable {
         programs.opencode = {
             enable = true;
-                        package = opencodePackage;
+            package = if buildScope == "nix-on-droid" then opencodePrebuilt else pkgs.opencode;
 
             settings = lib.mkForce {
-                mcp = {
+                mcp.servers = {
                     playwright = {
                         type = "local";
                         command = [
@@ -73,7 +68,9 @@ in {
                 };
             };
 
-            tui.theme = "stylix";
+            # Override Stylix's legacy TUI selection, but retain its theme file.
+            tui = lib.mkForce {};
+            cli.theme.name = "stylix";
 
             context = ''
                   # External File Loading
