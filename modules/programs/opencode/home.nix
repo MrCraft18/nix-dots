@@ -2,6 +2,48 @@
 
 let
     cfg = config.moduleLoadout.programs.opencode;
+    zenMcpEnable = config.moduleLoadout.applications.zen-browser.enable && buildScope != "nix-on-droid";
+    mcpZen = pkgs.buildNpmPackage {
+        pname = "mcp-zen";
+        version = "0.1.0-unstable-86781c3";
+
+        src = pkgs.fetchFromGitHub {
+            owner = "mikesmullin";
+            repo = "mcp-zen";
+            rev = "86781c3973b4140760efdc43c70471368f06b36b";
+            hash = "sha256-OqGTMbgGeUjXOD455u5tFZnaDnCBr+nNHgH+RfKeJDA=";
+        };
+        npmDepsHash = "sha256-YTXwQg9RaLJZ5rJ/qpn+/w7ILgG32aPe0kIkf66EsWU=";
+        nativeBuildInputs = [ pkgs.makeWrapper pkgs.jq pkgs.zip ];
+
+        # Required host access removes the optional-permission setup step.
+        # Container/cookie access remains optional.
+        postPatch = ''
+            jq '.permissions += ["<all_urls>"] |
+                .optional_permissions -= ["<all_urls>"]' \
+                firefox-extension/manifest.json > manifest.json
+            mv manifest.json firefox-extension/manifest.json
+        '';
+
+        # Keep the workspace layout: node_modules contains links to common/.
+        installPhase = ''
+            runHook preInstall
+            mkdir -p "$out/lib/mcp-zen" "$out/bin" "$out/share/mcp-zen"
+            cp -r common mcp-server firefox-extension node_modules package.json "$out/lib/mcp-zen/"
+            ln -s "$out/lib/mcp-zen/firefox-extension" "$out/share/mcp-zen/extension"
+            (cd firefox-extension && zip -qr "$out/share/mcp-zen/mcp-zen.xpi" .)
+            makeWrapper ${pkgs.nodejs}/bin/node "$out/bin/mcp-zen" \
+                --add-flags "$out/lib/mcp-zen/mcp-server/server.js"
+            runHook postInstall
+        '';
+
+        meta = {
+            description = "Local MCP bridge for an already-running Zen/Firefox browser";
+            homepage = "https://github.com/mikesmullin/mcp-zen";
+            license = lib.licenses.mit;
+            mainProgram = "mcp-zen";
+        };
+    };
     opencodePrebuilt = pkgs.stdenvNoCC.mkDerivation {
         pname = "opencode";
         version = "2.2.6";
@@ -47,6 +89,41 @@ in {
     };
 
     config = lib.mkIf cfg.enable {
+        home.packages = lib.mkIf zenMcpEnable [ mcpZen ];
+        # Retain the unpacked extension for inspection and troubleshooting.
+        xdg.dataFile."mcp-zen/extension" = lib.mkIf zenMcpEnable {
+            source = "${mcpZen}/share/mcp-zen/extension";
+        };
+        programs.zen-browser = lib.mkIf zenMcpEnable {
+            # Explicitly allow our unsigned, locally built add-on in both
+            # configured profiles. This also permits other unsigned add-ons.
+            profiles = lib.genAttrs [ "default" "wanky" ] (_: {
+                settings."xpinstall.signatures.required" = false;
+            });
+            policies.ExtensionSettings."mcp-zen@mikesmullin.local" = {
+                installation_mode = "normal_installed";
+                install_url = "file://${mcpZen}/share/mcp-zen/mcp-zen.xpi";
+                updates_disabled = true;
+                private_browsing = false;
+            };
+        };
+        systemd.user.services.mcp-zen = lib.mkIf zenMcpEnable {
+            Unit.Description = "MCP bridge for Zen Browser";
+            Service = {
+                ExecStart = "${mcpZen}/bin/mcp-zen";
+                Restart = "on-failure";
+                RestartSec = 3;
+                StateDirectory = "mcp-zen";
+                Environment = [
+                    "MCP_HTTP_PORT=8791"
+                    "EXTENSION_PORT=8765"
+                    "MCP_SCREENSHOT_DIR=%h/.local/state/mcp-zen/screenshots"
+                ];
+                UMask = "0077";
+            };
+            Install.WantedBy = [ "default.target" ];
+        };
+
         programs.opencode = {
             enable = true;
             package = if buildScope == "nix-on-droid" then opencodePrebuilt else pkgs.opencode;
@@ -68,6 +145,12 @@ in {
                             PLAYWRIGHT_MCP_USER_DATA_DIR = "${config.xdg.cacheHome}/ms-playwright/opencode-mcp";
                             PLAYWRIGHT_MCP_OUTPUT_DIR = "${config.xdg.cacheHome}/ms-playwright/opencode-mcp-output";
                         };
+                    };
+                } // lib.optionalAttrs zenMcpEnable {
+                    zen = {
+                        type = "remote";
+                        url = "http://127.0.0.1:8791/mcp";
+                        oauth = false;
                     };
                 };
             };
