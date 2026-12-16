@@ -226,8 +226,8 @@ in {
                     (workspaceBind (lua "mainMod .. ' + mouse_down'") "e+1")
                     (workspaceBind (lua "mainMod .. ' + mouse_up'") "e-1")
 
-                    (windowBind (lua "mainMod .. ' + mouse:272'") "drag('move')")
-                    (windowBind (lua "mainMod .. ' + mouse:273'") "drag('resize')")
+                    (windowBind (lua "mainMod .. ' + mouse:272'") "drag()")
+                    (windowBind (lua "mainMod .. ' + mouse:273'") "resize()")
 
                     (bindOpt "XF86AudioRaiseVolume" ("hl.dsp.exec_cmd(" + builtins.toJSON "wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 2%+" + ")") { locked = true; repeating = true; })
                     (bindOpt "XF86AudioLowerVolume" ("hl.dsp.exec_cmd(" + builtins.toJSON "wpctl set-volume @DEFAULT_AUDIO_SINK@ 2%-" + ")") { locked = true; repeating = true; })
